@@ -2,10 +2,16 @@ FROM python:3.13-alpine3.22
 LABEL author="Gleb Tcivie"
 
 WORKDIR /app
-RUN  apk add --update --no-cache gcc libc-dev libffi-dev
 COPY ../../requirements.txt .
-COPY ../../.env .
-RUN pip3 install -r requirements.txt
+# Exact versions, so a rebuild only picks up Alpine fixes
+COPY ../../constraints-20261217.txt .
+# .env is not copied into the image: compose passes it at runtime (env_file).
+# Build tools and pip are only needed for the install, so they are removed in the same layer.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache --virtual .build-deps gcc libc-dev libffi-dev \
+    && pip3 install --no-cache-dir -r requirements.txt -c constraints-20261217.txt \
+    && apk del .build-deps \
+    && pip3 uninstall -y pip
 
 COPY ../../exporter exporter
 COPY ../../main.py .
